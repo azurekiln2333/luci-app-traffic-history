@@ -1,0 +1,11 @@
+#!/bin/sh
+
+/etc/init.d/traffic_history enable
+/etc/init.d/traffic_history restart || exit 1
+
+# Remove only generated regular index cache files; retain live LuCI sessions.
+for cache in /tmp/luci-indexcache*; do
+	[ -f "$cache" ] && rm -f "$cache"
+done
+/etc/init.d/rpcd reload
+exit 0

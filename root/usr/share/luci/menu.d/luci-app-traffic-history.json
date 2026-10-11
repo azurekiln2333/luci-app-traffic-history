@@ -1,0 +1,8 @@
+{
+  "admin/status/traffic_history": {
+    "title": "每日流量",
+    "order": 5,
+    "action": { "type": "view", "path": "status/traffic_history" },
+    "depends": { "acl": ["luci-app-traffic-history"] }
+  }
+}

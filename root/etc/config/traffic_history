@@ -1,0 +1,15 @@
+config traffic_history 'main'
+	option enabled '1'
+	option timezone 'Asia/Shanghai'
+	option unit 'decimal'
+	option refresh_interval '5'
+	option default_period '30'
+	option show_live '1'
+
+config interface 'wan'
+	option device 'eth0'
+	option label 'WAN'
+
+config interface 'cellular'
+	option device 'wwand0'
+	option label '4G'

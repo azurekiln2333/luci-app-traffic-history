@@ -1,0 +1,30 @@
+#!/bin/sh
+# Keep stdout a pure JSON API. Diagnostics stay on stderr.
+. /lib/functions.sh
+
+history=$(/usr/bin/vnstat --config /etc/traffic-history/vnstat.conf --json d 0) || exit 1
+read -r uptime idle < /proc/uptime
+boot_id=$(cat /proc/sys/kernel/random/boot_id)
+case "$uptime" in ''|*[!0-9.]*) exit 1 ;; esac
+case "$boot_id" in ''|*[!a-zA-Z0-9-]*) exit 1 ;; esac
+
+separator=''
+live_interface() {
+	local device rx tx
+	config_get device "$1" device
+	case "$device" in ''|*[!a-zA-Z0-9_.:-]*) return ;; esac
+	[ "${#device}" -le 15 ] || return
+	rx=$(cat "/sys/class/net/$device/statistics/rx_bytes" 2>/dev/null)
+	tx=$(cat "/sys/class/net/$device/statistics/tx_bytes" 2>/dev/null)
+	printf '%s{"name":"%s"' "$separator" "$device"
+	separator=','
+	case "$rx:$tx" in
+		:*|*:|*[!0-9:]*) printf ',"available":false}' ;;
+		*) printf ',"available":true,"rx":%s,"tx":%s}' "$rx" "$tx" ;;
+	esac
+}
+
+config_load traffic_history
+printf '{"history":%s,"live":{"uptime":%s,"boot_id":"%s","interfaces":[' "$history" "$uptime" "$boot_id"
+config_foreach live_interface interface
+printf ']}}\n'

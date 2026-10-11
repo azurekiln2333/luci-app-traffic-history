@@ -1,0 +1,28 @@
+name: Build IPK
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Verify and package
+        run: |
+          node tests/core.cjs
+          node tests/view.cjs
+          python scripts/build_ipk.py
+          python tests/package.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: luci-app-traffic-history-ipk
+          path: release/*
