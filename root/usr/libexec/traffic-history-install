@@ -1,7 +1,11 @@
 #!/bin/sh
 
 /etc/init.d/traffic_history enable
-/etc/init.d/traffic_history restart || exit 1
+if /etc/init.d/traffic_history running; then
+	/etc/init.d/traffic_history restart || exit 1
+else
+	/etc/init.d/traffic_history start || exit 1
+fi
 
 # Remove only generated regular index cache files; retain live LuCI sessions.
 for cache in /tmp/luci-indexcache*; do

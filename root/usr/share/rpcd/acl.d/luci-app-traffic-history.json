@@ -6,6 +6,10 @@
       "ubus": { "file": ["exec"] },
       "file": { "/usr/libexec/traffic-history-json": ["exec"] }
     },
-    "write": { "uci": ["traffic_history"] }
+    "write": {
+      "uci": ["traffic_history"],
+      "ubus": { "file": ["exec"] },
+      "file": { "/usr/libexec/traffic-history-import": ["exec"] }
+    }
   }
 }

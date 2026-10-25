@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-traffic-history
-PKG_VERSION:=1.1.0
+PKG_VERSION:=1.4.0
 PKG_RELEASE:=1
 PKG_LICENSE:=MIT
 PKGARCH:=all
@@ -19,7 +19,7 @@ endef
 
 define Package/luci-app-traffic-history/description
   Daily WAN and cellular upload/download history with persistent vnStat 2 storage,
-  a LuCI chart and table, interface filters, and CSV export.
+  a LuCI chart and table, interface filters, and additive CSV import/export.
 endef
 
 define Build/Compile
@@ -46,7 +46,9 @@ endef
 define Package/luci-app-traffic-history/prerm
 #!/bin/sh
 [ -n "$$IPKG_INSTROOT" ] && exit 0
-/etc/init.d/traffic_history stop
+if /etc/init.d/traffic_history running; then
+	/etc/init.d/traffic_history stop
+fi
 /etc/init.d/traffic_history disable
 exit 0
 endef

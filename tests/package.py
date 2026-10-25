@@ -11,6 +11,13 @@ with tarfile.open(package, "r:gz") as outer:
         files = {m.name: m for m in data.getmembers() if m.isfile()}
         assert files["./etc/init.d/traffic_history"].mode == 0o755
         assert files["./usr/libexec/traffic-history-json"].mode == 0o755
+        assert files["./usr/libexec/traffic-history-import"].mode == 0o755
+        assert "./usr/share/traffic-history/import.awk" in files
+        acl = json.loads(data.extractfile("./usr/share/rpcd/acl.d/luci-app-traffic-history.json").read())
+        permissions = acl["luci-app-traffic-history"]
+        assert permissions["write"]["file"] == {"/usr/libexec/traffic-history-import": ["exec"]}
+        assert "/usr/libexec/traffic-history-import" not in permissions["read"]["file"]
+        assert not any(name.endswith((".tsv", ".db", ".bak")) for name in files)
         for name, member in files.items():
             content = data.extractfile(member).read()
             assert b"\r\n" not in content, name

@@ -12,4 +12,4 @@ config interface 'wan'
 
 config interface 'cellular'
 	option device 'wwand0'
-	option label '4G'
+	option label '移动数据'

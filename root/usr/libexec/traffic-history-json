@@ -3,6 +3,10 @@
 . /lib/functions.sh
 
 history=$(/usr/bin/vnstat --config /etc/traffic-history/vnstat.conf --json d 0) || exit 1
+imported='{"updated":0,"records":[]}'
+if [ -f /etc/traffic-history/imports.tsv ]; then
+	imported=$(awk -v mode=json -f /usr/share/traffic-history/import.awk /etc/traffic-history/imports.tsv) || exit 1
+fi
 read -r uptime idle < /proc/uptime
 boot_id=$(cat /proc/sys/kernel/random/boot_id)
 case "$uptime" in ''|*[!0-9.]*) exit 1 ;; esac
@@ -25,6 +29,6 @@ live_interface() {
 }
 
 config_load traffic_history
-printf '{"history":%s,"live":{"uptime":%s,"boot_id":"%s","interfaces":[' "$history" "$uptime" "$boot_id"
+printf '{"history":%s,"imported":%s,"live":{"uptime":%s,"boot_id":"%s","interfaces":[' "$history" "$imported" "$uptime" "$boot_id"
 config_foreach live_interface interface
 printf ']}}\n'

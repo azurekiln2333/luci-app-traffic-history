@@ -1,0 +1,87 @@
+#!/bin/sh
+# All paths are fixed or derived from mktemp tokens, never from uploaded filenames.
+umask 077
+STATE=/etc/traffic-history/imports.tsv
+VALIDATOR=/usr/share/traffic-history/import.awk
+LOCK=/tmp/traffic-history-import.lock
+
+fail() { printf '%s\n' "$1" >&2; exit 1; }
+[ "$#" -ge 1 ] || fail 'Missing import action'
+mkdir "$LOCK" 2>/dev/null || fail 'Another import is busy; retry shortly'
+trap 'rmdir "$LOCK"' EXIT
+trap 'exit 1' HUP INT TERM
+
+# Abandoned uploads expire without touching persistent history.
+for stale in /tmp/traffic-history-import.????????; do
+	[ -d "$stale" ] || continue
+	modified=$(stat -c %Y "$stale") || continue
+	[ "$(( $(date +%s) - modified ))" -gt 3600 ] || continue
+	rm -f "$stale"/part.* "$stale"/combined "$stale"/merged "$stale"/base
+	rmdir "$stale" 2>/dev/null
+done
+
+if [ "$1" = begin ]; then
+	[ "$#" = 1 ] || fail 'Invalid begin arguments'
+	stage=$(mktemp -d /tmp/traffic-history-import.XXXXXXXX) || exit 1
+	printf '%s\n' "${stage##*/}"
+	exit 0
+fi
+
+[ "$#" -ge 2 ] || fail 'Missing upload token'
+token=$2
+case "$token" in traffic-history-import.????????) ;; *) fail 'Invalid upload token' ;; esac
+case "${token#traffic-history-import.}" in *[!a-zA-Z0-9]*) fail 'Invalid upload token' ;; esac
+stage=/tmp/$token
+[ -d "$stage" ] && [ ! -L "$stage" ] || fail 'Upload expired; select the CSV again'
+
+case "$1" in
+	append)
+		[ "$#" = 4 ] || fail 'Invalid append arguments'
+		case "$3" in ''|*[!0-9]*) fail 'Invalid chunk number' ;; esac
+		[ "${#3}" -le 4 ] && [ "$3" -lt 1000 ] || fail 'Too many upload chunks'
+		[ "${#4}" -le 48000 ] || fail 'Upload chunk too large'
+		chunk=$(printf '%s/part.%06d' "$stage" "$3")
+		printf '%s' "$4" > "$chunk.tmp" || exit 1
+		awk -v mode=payload -f "$VALIDATOR" "$chunk.tmp" || exit 1
+		mv "$chunk.tmp" "$chunk" || exit 1
+		;;
+	commit)
+		[ "$#" = 3 ] || fail 'Invalid commit arguments'
+		case "$3" in ''|*[!0-9]*) fail 'Invalid chunk count' ;; esac
+		[ "${#3}" -le 4 ] && [ "$3" -gt 0 ] && [ "$3" -le 1000 ] || fail 'Invalid chunk count'
+		index=0
+		while [ "$index" -lt "$3" ]; do
+			[ -f "$(printf '%s/part.%06d' "$stage" "$index")" ] || fail 'Incomplete upload'
+			index=$((index + 1))
+		done
+		# Only the declared sequence participates in a transaction.
+		set -- "$stage"/part.??????
+		[ "$#" = "$index" ] || fail 'Unexpected upload chunks'
+		LC_ALL=C sort "$@" > "$stage/combined" || exit 1
+		[ "$(wc -c < "$stage/combined")" -le 8388608 ] || fail 'Import exceeds 8 MiB'
+		awk -v mode=payload -f "$VALIDATOR" "$stage/combined" || exit 1
+		digest=$(sha256sum "$stage/combined") || exit 1
+		digest=${digest%% *}
+		if [ -f "$STATE" ] && grep -Fxq "# sha256 $digest" "$STATE"; then
+			fail 'This CSV data has already been imported; refusing to add it twice'
+		fi
+		mkdir -p /etc/traffic-history || exit 1
+		base=$STATE
+		if [ ! -f "$base" ]; then base=$stage/base; : > "$base" || exit 1; fi
+		awk -v mode=merge -f "$VALIDATOR" "$base" "$stage/combined" > "$stage/merged" || exit 1
+		# One atomic rename commits both totals and the duplicate-import receipt.
+		{ printf '# updated %s\n# sha256 %s\n' "$(date +%s)" "$digest"; LC_ALL=C sort "$stage/merged"; } > "$STATE.tmp" || exit 1
+		if [ -f "$STATE" ]; then
+			cp "$STATE" "$STATE.bak.tmp" && mv "$STATE.bak.tmp" "$STATE.bak" || exit 1
+		fi
+		mv "$STATE.tmp" "$STATE" || exit 1
+		rm -f "$stage"/part.* "$stage/combined" "$stage/merged" "$stage/base"
+		rmdir "$stage" || exit 1
+		;;
+	abort)
+		[ "$#" = 2 ] || fail 'Invalid abort arguments'
+		rm -f "$stage"/part.* "$stage/combined" "$stage/merged" "$stage/base"
+		rmdir "$stage" || exit 1
+		;;
+	*) fail 'Unknown import action' ;;
+esac
