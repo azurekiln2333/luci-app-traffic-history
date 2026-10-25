@@ -18,8 +18,11 @@ jobs:
           python-version: '3.13'
       - name: Verify and package
         run: |
+          python scripts/ste-lint-zh.py --selftest
+          python scripts/ste-lint-zh.py --instructions README.md README.zh-TW.md
           node tests/core.cjs
           node tests/view.cjs
+          sh tests/backend.sh
           python scripts/build_ipk.py
           python tests/package.py
       - uses: actions/upload-artifact@v4
