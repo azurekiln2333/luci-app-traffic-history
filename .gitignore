@@ -5,3 +5,10 @@ __pycache__/
 *.db-shm
 *.db-wal
 artifacts/
+bin/
+*.lnk
+.agents/skills/
+.claude/skills/
+.claude/hooks/
+.codex/skills/
+.pi/skills/
